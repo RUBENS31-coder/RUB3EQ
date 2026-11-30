@@ -43,7 +43,7 @@ static bool sameStatic(const Settings& a,const Settings& b) {
     return true;
 }
 void Engine::prepare(double sampleRate,const Settings& s) {
-    sr=std::clamp(sampleRate,8000.0,384000.0);target=previousFIR=s;
+    sr=std::isfinite(sampleRate)&&sampleRate>0?sampleRate:48000.0;target=previousFIR=s;
     smoothOutput=1-std::exp(-1/(sr*0.015));smoothAuto=1-std::exp(-1/(sr*0.5));
     smoothPower=std::exp(-1/(sr*0.5));smoothDynamics=1-std::exp(-1/(sr*0.005));
     releaseInactive=std::exp(-1/(sr*0.020));

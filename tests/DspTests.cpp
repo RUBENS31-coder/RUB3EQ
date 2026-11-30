@@ -69,7 +69,7 @@ int main() {
             require(!b.deserialize(bytes.data(),bytes.size()),"NaN state accepted");
         });
         test("All ten shapes, seven cut slopes, sample rates and extreme Q",[]{
-            for(double sr:{32000.,44100.,48000.,88200.,96000.,192000.,384000.})
+            for(double sr:{1234.5678,32000.,44100.,48000.,88200.,96000.,192000.,384000.,1234567.8})
             for(int sh=0;sh<int(Shape::Count);++sh)
             for(double q:{0.1,0.70710678,1.,30.}) {
                 Band b;b.enabled=true;b.shape=Shape(sh);b.gain=12;b.q=q;b.frequency=2000;
@@ -84,6 +84,11 @@ int main() {
             b.shape=Shape::AllPass;
             for(double f:{20.,100.,1000.,10000.,22000.})
                 require(std::abs(std::abs(design(b,48000).response(f,48000))-1)<1e-10,"all pass magnitude");
+            for(double sr:{1234.5678,12345.678,123456.78,1234567.8}) {
+                auto e=std::make_unique<Engine>();Settings s;e->prepare(sr,s);e->beginBlock(s);
+                require(e->rate()==sr,"host sample rate was altered");
+                double l,r;e->tick(0.125,-0.125,0,0,l,r);require(l==0.125&&r==-0.125,"arbitrary-rate unity");
+            }
         });
         test("Zero-latency unity and finite input guards",[]{
             auto e=std::make_unique<Engine>();Settings s;e->prepare(48000,s);e->beginBlock(s);

@@ -16,7 +16,9 @@ inline double dbToGain(double db) { return std::pow(10.0, db * 0.05); }
 inline double gainToDb(double x) { return 20.0 * std::log10(std::max(1.0e-12, x)); }
 inline double safe(double x) { return std::isfinite(x) ? x : 0.0; }
 inline double clampFrequency(double f, double sr) {
-    return std::clamp(f, minFrequency, std::min(maxFrequency, sr * 0.475));
+    const double upper=std::min(maxFrequency,sr*0.475);
+    const double lower=std::min(minFrequency,sr*0.1);
+    return std::clamp(f,lower,upper);
 }
 enum class Shape : int { Bell, LowShelf, HighShelf, LowCut, HighCut, Notch,
                          BandPass, TiltShelf, FlatTilt, AllPass, Count };

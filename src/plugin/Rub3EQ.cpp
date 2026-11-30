@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <limits>
 #include <xmmintrin.h>
 extern void* moduleHandle;
 
@@ -102,7 +103,7 @@ tresult PLUGIN_API Rub3EQ::canProcessSampleSize(int32 size) {
     return size==kSample32 || size==kSample64?kResultTrue:kResultFalse;
 }
 tresult PLUGIN_API Rub3EQ::setupProcessing(ProcessSetup& setup) {
-    if(!std::isfinite(setup.sampleRate) || setup.sampleRate<8000 || setup.sampleRate>384000 || setup.maxSamplesPerBlock<1)
+    if(!std::isfinite(setup.sampleRate) || setup.sampleRate<=0 || setup.maxSamplesPerBlock<1)
         return kInvalidArgument;
     return SingleComponentEffect::setupProcessing(setup);
 }
@@ -118,7 +119,10 @@ tresult PLUGIN_API Rub3EQ::setProcessing(TBool state) {
     return kResultOk;
 }
 uint32 PLUGIN_API Rub3EQ::getLatencySamples(){return uint32(latencyFor(store.snapshot()));}
-uint32 PLUGIN_API Rub3EQ::getTailSamples(){return uint32(processSetup.sampleRate*10)+getLatencySamples();}
+uint32 PLUGIN_API Rub3EQ::getTailSamples(){
+    const double tail=processSetup.sampleRate*10+getLatencySamples();
+    return tail>=double(std::numeric_limits<uint32>::max())?kInfiniteTail:uint32(tail);
+}
 ParamValue PLUGIN_API Rub3EQ::getParamNormalized(ParamID id){return store.get(id);}
 tresult PLUGIN_API Rub3EQ::setParamNormalized(ParamID id,ParamValue value) {
     if(!spec(id) || !std::isfinite(value))return kInvalidArgument;
