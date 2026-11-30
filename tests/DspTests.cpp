@@ -206,6 +206,8 @@ int main() {
             auto e=std::make_unique<Engine>();Settings s;s.autoGain=true;
             s.bands[0].enabled=true;s.bands[0].gain=9;s.bands[0].frequency=1000;
             e->prepare(48000,s);require(std::abs(tone(*e,s,1000,1,1,0,240000))<0.15,"Auto Gain did not converge");
+            s=Settings{};s.mix=0;s.output=3;e->prepare(48000,s);
+            require(std::abs(tone(*e,s,1000)-3)<0.01,"Output trim must also apply to the dry mix");
             s=Settings{};s.character=Character::Warm;e->prepare(48000,s);e->beginBlock(s);
             double mean=0;for(int i=0;i<96000;++i){double x=0.8*std::sin(2*pi*500*i/48000),l,r;e->tick(x,x,0,0,l,r);if(i>=48000)mean+=l;}
             require(std::abs(mean/48000)<1e-5,"Warm introduced persistent DC");

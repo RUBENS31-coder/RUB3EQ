@@ -213,9 +213,9 @@ void Engine::tick(double l,double r,double scL,double scR,double& outL,double& o
     autoDB+=smoothAuto*(desired-autoDB);
     outputGain+=smoothOutput*(dbToGain(target.output)-outputGain);
     mix+=smoothOutput*(target.mix-mix);bypassMix+=smoothOutput*((target.bypass?1.0:0.0)-bypassMix);
-    const double gain=outputGain*dbToGain(autoDB);
-    outL=(dryL*(1-mix)+wetL*gain*mix)*(1-bypassMix)+dryL*bypassMix;
-    outR=(dryR*(1-mix)+wetR*gain*mix)*(1-bypassMix)+dryR*bypassMix;
+    const double compensation=dbToGain(autoDB);
+    outL=(dryL*(1-mix)+wetL*compensation*mix)*outputGain*(1-bypassMix)+dryL*bypassMix;
+    outR=(dryR*(1-mix)+wetR*compensation*mix)*outputGain*(1-bypassMix)+dryR*bypassMix;
     if(soloCount>0 && !target.bypass) {
         double normalize=1/std::sqrt(double(soloCount));
         outL=soloDelay[0][dryPos]*normalize;outR=soloDelay[1][dryPos]*normalize;

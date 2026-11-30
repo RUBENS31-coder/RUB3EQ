@@ -17,6 +17,8 @@ Copy-Item (Join-Path $root 'docs/GUIA-ES.md') $stage
 Copy-Item (Join-Path $root 'docs/FEATURES.md') $stage
 Copy-Item (Join-Path $root 'LICENSE') $stage
 Copy-Item (Join-Path $root 'licenses') $stage -Recurse
+$preview = Join-Path $root 'validation/RUB3EQ-interface.png'
+if (Test-Path $preview) { Copy-Item $preview $stage }
 $binary = Join-Path $stage 'RUB3EQ.vst3/Contents/x86_64-win/RUB3EQ.vst3'
 $hash = (Get-FileHash $binary -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  RUB3EQ.vst3/Contents/x86_64-win/RUB3EQ.vst3" |
