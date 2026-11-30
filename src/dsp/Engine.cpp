@@ -225,7 +225,12 @@ void Engine::tick(double l,double r,double scL,double scR,double& outL,double& o
     inputPeak.store(std::max(inMax,inputPeak.load(std::memory_order_relaxed)*0.9999f),std::memory_order_relaxed);
     outputPeak.store(std::max(outMax,outputPeak.load(std::memory_order_relaxed)*0.9999f),std::memory_order_relaxed);
     autoGainDB.store(float(autoDB),std::memory_order_relaxed);
-    analyzer.tick(l,r,outL,outR,scL,scR,target,sidechain,float(autoDB));
+    const bool wantsAnalyzer=analyzerUsers.load(std::memory_order_relaxed)>0;
+    if(wantsAnalyzer) {
+        if(!analyzerWasActive)analyzer.reset();
+        analyzer.tick(l,r,outL,outR,scL,scR,target,sidechain,float(autoDB));
+    }
+    analyzerWasActive=wantsAnalyzer;
     delayPos=(delayPos+1)%delaySize;
 }
 }

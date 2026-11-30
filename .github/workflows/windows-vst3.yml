@@ -1,8 +1,7 @@
 name: Windows VST3
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [main, rub3eq-extended-0.9]
   workflow_dispatch:
 permissions:
   contents: read

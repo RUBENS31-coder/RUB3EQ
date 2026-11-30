@@ -96,6 +96,7 @@ private:
     std::bitset<maxBands> selected;
     int band=0,hover=-1;
     bool grabbing=false,dragging=false,drawing=false,hasBefore=false,abB=false;
+    bool analyzerRetained=false;
     uint32_t dragId=0;
     float startX=0,startY=0,lastX=0,lastY=0;
     double startNormalized=0;

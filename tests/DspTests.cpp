@@ -180,7 +180,7 @@ int main() {
             require(loudGain<-6,"loud tone not reduced");require(std::abs(quietGain)<0.2,"quiet tone changed inside band");
         });
         test("Stereo analyzer retains antiphase energy",[]{
-            auto e=std::make_unique<Engine>();Settings s;e->prepare(48000,s);e->beginBlock(s);
+            auto e=std::make_unique<Engine>();Settings s;e->prepare(48000,s);e->addAnalyzerClient();e->beginBlock(s);
             SpectrumFrame frame,last;bool have=false;
             for(int i=0;i<24000;++i) {
                 double x=0.2*std::sin(2*pi*1000*i/48000),l,r;e->tick(x,-x,0,0,l,r);
@@ -225,7 +225,7 @@ int main() {
                 auto& b=s.bands[i];b.enabled=true;b.frequency=30*std::pow(700.0,i/23.0);
                 b.gain=i%2?3:-3;b.q=2;b.route=Route(i%5);
             }
-            e->prepare(96000,s);audioAllocations=0;auditAllocations=true;
+            e->prepare(96000,s);e->addAnalyzerClient();audioAllocations=0;auditAllocations=true;
             for(int block=0;block<100;++block) {
                 s.bands[0].frequency=30+block*3;e->beginBlock(s);
                 for(int i=0;i<97;++i) {

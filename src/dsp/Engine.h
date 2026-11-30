@@ -46,6 +46,8 @@ public:
     void tick(double l,double r,double scL,double scR,double& outL,double& outR);
     int latency()const{return latencyFor(target);}
     bool popSpectrum(SpectrumFrame& f){return analyzer.pop(f);}
+    void addAnalyzerClient(){analyzerUsers.fetch_add(1,std::memory_order_relaxed);}
+    void removeAnalyzerClient(){analyzerUsers.fetch_sub(1,std::memory_order_relaxed);}
     double rate()const{return sr;}
     std::array<std::atomic<float>,maxBands> dynamicActivity{};
     std::atomic<float> inputPeak{0},outputPeak{0},autoGainDB{0};
@@ -69,6 +71,8 @@ private:
     std::array<double,2> characterDC{};
     int totalLatencySamples=0,baseLatencySamples=0;
     bool spectralEnabled=false;
+    std::atomic<int> analyzerUsers{0};
+    bool analyzerWasActive=false;
     bool sidechain=false,prepared=false;
 };
 }

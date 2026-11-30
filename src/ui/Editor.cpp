@@ -79,9 +79,12 @@ tresult PLUGIN_API Editor::attached(void* parent,FIDString type) {
         0,0,rect.getWidth(),rect.getHeight(),parentWindow,nullptr,instance(),this);
     if(!window){GdiplusShutdown(gdiplusToken);gdiplusToken=0;return kResultFalse;}
     SetTimer(window,1,33,nullptr);
-    return EditorView::attached(parent,type);
+    auto result=EditorView::attached(parent,type);
+    if(result==kResultOk){owner->audio().addAnalyzerClient();analyzerRetained=true;}
+    return result;
 }
 tresult PLUGIN_API Editor::removed() {
+    if(analyzerRetained){owner->audio().removeAnalyzerClient();analyzerRetained=false;}
     endNumeric(false);
     for(auto id:gestures)owner->endEdit(id);gestures.clear();
     dragging=drawing=false;
@@ -364,6 +367,10 @@ void Editor::drawGraph(Graphics& g,const Settings& s,float) {
 }
 void Editor::knob(Graphics& g,float x,float y,const std::wstring& label,uint32_t id,Color c) {
     auto p=spec(id);if(!p)return;double n=owner->params().get(id);
+    const bool isGain=id>=bandBase && (id-bandBase)%bandStride==Gain;
+    const bool enabled=!isGain || gainShape(Shape(int(owner->params().getPlain(
+        bandId(int((id-bandBase)/bandStride),FilterShape)))));
+    if(!enabled)c=Color(255,65,72,88);
     RectF circle(x,y,66,66);LinearGradientBrush fill(PointF(x,y),PointF(x,y+66),Color(255,44,48,60),Color(255,19,22,31));
     g.FillEllipse(&fill,circle);Pen rim(Color(255,57,63,80),1),track(Color(255,58,63,75),3),arc(c,3);
     g.DrawEllipse(&rim,circle);g.DrawArc(&track,x+5,y+5,56.f,56.f,135.f,270.f);
@@ -372,8 +379,8 @@ void Editor::knob(Graphics& g,float x,float y,const std::wstring& label,uint32_t
     g.DrawLine(&pointer,x+33+float(std::cos(angle)*17),y+33+float(std::sin(angle)*17),
         x+33+float(std::cos(angle)*24),y+33+float(std::sin(angle)*24));
     text(g,label,x-17,y-23,100,20,9.5f,muted,true,StringAlignmentCenter);
-    text(g,value(id),x-20,y+68,106,25,12,white,true,StringAlignmentCenter);
-    hits.push_back({RectF(x-18,y-20,102,116),Parameter,id,widen(p->title)+L" · Drag / wheel · Double-click to type · Shift for fine control"});
+    text(g,enabled?value(id):L"—",x-20,y+68,106,25,12,enabled?white:muted,true,StringAlignmentCenter);
+    if(enabled)hits.push_back({RectF(x-18,y-20,102,116),Parameter,id,widen(p->title)+L" · Drag / wheel · Double-click to type · Shift for fine control"});
 }
 void Editor::field(Graphics& g,float x,float y,float w,const std::wstring& label,uint32_t id) {
     RectF r(x,y,w,43);box(g,r,Color(255,19,22,30),border,5);

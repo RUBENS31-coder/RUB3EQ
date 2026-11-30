@@ -58,4 +58,6 @@ El motor se prueba en Linux y Windows. El host de prueba de Windows carga y desc
 
 El audio se procesa en doble precisión interna. Los filtros IIR usan diseños RBJ/Butterworth; los FIR simétricos se calculan en un hilo de trabajo y se aplican mediante convolución particionada. La dinámica espectral usa FFT con ventanas sqrt-Hann y overlap-add. La interfaz usa Win32 y GDI+. El callback de audio no usa bloqueos, reserva de memoria ni acceso a archivos.
 
+El analizador deja de calcular espectros cuando el editor está cerrado para reducir el consumo de CPU en sesiones con muchas instancias. El procesamiento espectral de audio sigue funcionando cuando está activado.
+
 Los nombres y el diseño gráfico de RUB3EQ son propios. No se incluye código, logotipos ni recursos gráficos de FabFilter. El SDK VST3 está sujeto a su licencia MIT incluida en `licenses/`.
