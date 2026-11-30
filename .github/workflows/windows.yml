@@ -1,0 +1,50 @@
+name: Build and validate Windows VST3
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows-vst3:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Windows x64 / static runtime
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Build plugin, tests and Steinberg validator
+        run: cmake --build build --config Release --target RUB3EQ rub3eq_dsp_tests rub3eq_host_tests validator --parallel 4
+      - name: Test DSP and repeated Windows editor lifecycle
+        run: ctest --test-dir build -C Release --output-on-failure --output-junit test-results.xml
+      - name: Validate VST3 contract
+        shell: pwsh
+        run: |
+          $validator = Get-ChildItem build -Recurse -Filter validator.exe | Select-Object -First 1
+          $bundle = Get-ChildItem build/VST3/Release -Directory -Filter RUB3EQ.vst3 | Select-Object -First 1
+          if (!$validator -or !$bundle) { throw 'Validator or plugin bundle missing' }
+          & $validator.FullName $bundle.FullName 2>&1 | Tee-Object -FilePath build/validator-report.txt
+          if ($LASTEXITCODE -ne 0) { throw "VST3 validator failed: $LASTEXITCODE" }
+      - name: Package installable Windows VST3
+        shell: pwsh
+        run: ./scripts/Package-Windows.ps1 -BuildDirectory build
+      - name: Upload Windows download
+        uses: actions/upload-artifact@v4
+        with:
+          name: RUB3EQ-Windows-x64
+          path: dist/RUB3EQ-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 90
+      - name: Upload validation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RUB3EQ-validation-reports
+          path: |
+            build/validator-report.txt
+            build/test-results.xml
+            build/Testing/Temporary/LastTest.log
+          retention-days: 90
