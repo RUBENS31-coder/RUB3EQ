@@ -9,7 +9,8 @@ New-Item $stage -ItemType Directory -Force | Out-Null
 Copy-Item $bundle.FullName $stage -Recurse
 Copy-Item "$root/scripts/Install.ps1", "$root/scripts/Install.cmd", "$root/scripts/Uninstall.ps1" $stage
 Copy-Item "$root/README.md", "$root/LICENSE", "$root/THIRD_PARTY_NOTICES.md" $stage
-Copy-Item "$root/docs/Manual-es.md", "$root/docs/FEATURES.md", "$root/docs/TESTING.md" $stage
+New-Item "$stage/docs" -ItemType Directory -Force | Out-Null
+Copy-Item "$root/docs/Manual-es.md", "$root/docs/FEATURES.md", "$root/docs/TESTING.md", "$root/docs/DSP.md" "$stage/docs"
 $preview = Join-Path $root "$BuildDirectory/editor-preview.bmp"
 if (Test-Path $preview) {
     Add-Type -AssemblyName System.Drawing

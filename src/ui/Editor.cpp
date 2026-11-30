@@ -107,9 +107,9 @@ class Editor final:public CPluginView {
         for(int i=0;i<DisplayBins;++i){float x=xFrequency(displayFrequency(i));double dB=m.spectrum[trace][i]+plain(p,AnalyzerTilt)*std::log2(displayFrequency(i)/1000.);float y=std::clamp(112+float(-dB/plain(p,AnalyzerRange))*318,112.f,430.f);if(!begun){path.StartFigure();begun=true;}else path.AddLine(xFrequency(displayFrequency(i-1)),std::clamp(112+float(-(m.spectrum[trace][i-1]+plain(p,AnalyzerTilt)*std::log2(displayFrequency(i-1)/1000.))/plain(p,AnalyzerRange))*318,112.f,430.f),x,y);}
         Pen pen(color,trace==1?1.5f:1.f);g.DrawPath(&pen,&path);
     }
-    void paint(HWND hwnd) {
-        PAINTSTRUCT ps;HDC dc=BeginPaint(hwnd,&ps);RECT client;GetClientRect(hwnd,&client);int width=client.right,height=client.bottom;
-        if(width<=0||height<=0){EndPaint(hwnd,&ps);return;}
+    void paint(HWND hwnd,HDC target=nullptr) {
+        PAINTSTRUCT ps{};HDC dc=target?target:BeginPaint(hwnd,&ps);RECT client;GetClientRect(hwnd,&client);int width=client.right,height=client.bottom;
+        if(width<=0||height<=0){if(!target)EndPaint(hwnd,&ps);return;}
         Bitmap bitmap(width,height,PixelFormat32bppPARGB);Graphics g(&bitmap);g.SetSmoothingMode(SmoothingModeAntiAlias);g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);g.ScaleTransform(width/W,height/H);
         SolidBrush bg(Background);g.FillRectangle(&bg,0.f,0.f,W,H);hits_.clear();auto p=controller_->values();auto meters=controller_->meters();
         fontText(g,"RUB3EQ",28,15,29,Text,true);fontText(g,"LAS LETRAS EN CANCION",30,50,9,Muted,true);
@@ -163,7 +163,7 @@ class Editor final:public CPluginView {
         else fontText(g,band.dynamics==2?"2048-point FFT / 512-sample hop":"Bell and shelves / linked detector",568,650,9,Muted,false,320);
         knob(g,Output,951,580,24,"OUTPUT",p,Gold);knob(g,Mix,1050,580,24,"MIX",p,Gold);
         fontText(g,status_,28,692,11,Muted,false,950);fontText(g,std::to_string(meters.latency)+" samples  |  v0.1.0 beta",965,694,9,Muted,false,185);
-        Graphics screen(dc);screen.DrawImage(&bitmap,0,0);EndPaint(hwnd,&ps);
+        Graphics screen(dc);screen.DrawImage(&bitmap,0,0);if(!target)EndPaint(hwnd,&ps);
     }
     void selectMenu(int id,POINT position) {
         auto p=controller_->values();const auto& spec=specs()[id];HMENU menu=CreatePopupMenu();
@@ -282,6 +282,7 @@ class Editor final:public CPluginView {
         switch(msg) {
         case WM_ERASEBKGND:return 1;
         case WM_PAINT:paint(hwnd);return 0;
+        case WM_PRINTCLIENT:paint(hwnd,reinterpret_cast<HDC>(wp));return 0;
         case WM_SIZE:clientW_=LOWORD(lp);clientH_=HIWORD(lp);invalidate();return 0;
         case WM_TIMER:timer();return 0;
         case WM_COMMAND:if(input_&&HIWORD(wp)==EN_KILLFOCUS)finishInput(true);return 0;

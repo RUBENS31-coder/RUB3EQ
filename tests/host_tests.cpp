@@ -30,7 +30,7 @@ void captureEditor(HWND parent) {
     RECT rect;GetClientRect(child,&rect);int w=rect.right,h=rect.bottom;
     HDC source=GetDC(child),memory=CreateCompatibleDC(source);
     HBITMAP bitmap=CreateCompatibleBitmap(source,w,h);HGDIOBJ old=SelectObject(memory,bitmap);
-    BitBlt(memory,0,0,w,h,source,0,0,SRCCOPY);SelectObject(memory,old);
+    SendMessageW(child,WM_PRINTCLIENT,reinterpret_cast<WPARAM>(memory),PRF_CLIENT);SelectObject(memory,old);
     BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=w;info.bmiHeader.biHeight=h;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
     std::vector<uint8_t> pixels(size_t(w)*h*4);
     if(GetDIBits(source,bitmap,0,h,pixels.data(),&info,DIB_RGB_COLORS)==h){
