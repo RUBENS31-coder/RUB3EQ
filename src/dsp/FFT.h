@@ -1,35 +1,39 @@
 #pragma once
-#include "Parameters.h"
+#include "Types.h"
 #include <complex>
 #include <vector>
 
 namespace rub3eq {
-// Radix-2 FFT: all storage/twiddles are allocated by prepare(), never in process().
+using Complex = std::complex<double>;
+// In-place radix-2 FFT. Twiddles are prepared outside the audio callback.
 class FFT {
-    int size_=0;
-    std::vector<int> reverse_;
-    std::vector<std::complex<double>> twiddle_;
 public:
+    explicit FFT(int size=2048) { prepare(size); }
     void prepare(int size) {
-        size_=size; reverse_.resize(size); twiddle_.resize(size/2);
-        int bits=0; while((1<<bits)<size) ++bits;
-        for(int i=0;i<size;++i) {
-            int n=i,r=0;
-            for(int b=0;b<bits;++b){r=(r<<1)|(n&1);n>>=1;}
-            reverse_[i]=r;
+        n=size; reversed.resize(n); twiddles.resize(n/2);
+        int bits=0;for(int k=n;k>1;k>>=1)++bits;
+        for(int i=0;i<n;++i) {
+            int r=0;for(int k=0;k<bits;++k)r=(r<<1)|((i>>k)&1);
+            reversed[i]=r;
         }
-        for(int i=0;i<size/2;++i) twiddle_[i]=std::polar(1.,-2*Pi*i/size);
+        for(int i=0;i<n/2;++i)twiddles[i]=std::polar(1.0,-2.0*pi*i/n);
     }
-    void transform(std::complex<double>* x,bool inverse=false) const {
-        for(int i=0;i<size_;++i) if(i<reverse_[i]) std::swap(x[i],x[reverse_[i]]);
-        for(int len=2;len<=size_;len*=2) {
-            for(int start=0;start<size_;start+=len) for(int k=0;k<len/2;++k) {
-                const auto t=inverse?std::conj(twiddle_[k*size_/len]):twiddle_[k*size_/len];
-                const auto v=x[start+k+len/2]*t, u=x[start+k];
-                x[start+k]=u+v; x[start+k+len/2]=u-v;
+    void transform(Complex* a,bool inverse=false) const {
+        for(int i=0;i<n;++i)if(i<reversed[i])std::swap(a[i],a[reversed[i]]);
+        for(int len=2;len<=n;len<<=1) {
+            int half=len>>1,step=n/len;
+            for(int i=0;i<n;i+=len)for(int j=0;j<half;++j) {
+                const auto w=inverse?std::conj(twiddles[j*step]):twiddles[j*step];
+                auto u=a[i+j],v=a[i+j+half]*w;
+                a[i+j]=u+v;a[i+j+half]=u-v;
             }
         }
-        if(inverse) for(int i=0;i<size_;++i) x[i]/=size_;
+        if(inverse)for(int i=0;i<n;++i)a[i]/=n;
     }
+    int size() const {return n;}
+private:
+    int n=0;
+    std::vector<int> reversed;
+    std::vector<Complex> twiddles;
 };
 }
