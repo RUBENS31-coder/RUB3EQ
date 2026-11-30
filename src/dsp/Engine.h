@@ -53,7 +53,7 @@ private:
     void updateFilters();
     void equalize(double l,double r,double& outL,double& outR);
     void detectors(double l,double r,double scL,double scR);
-    double character(double x)const;
+    double character(double x,int channel);
     Settings target{},previousFIR{};
     std::array<BandRuntime,maxBands> bands;
     LinearPhase linear;
@@ -65,6 +65,8 @@ private:
     int delayPos=0,control=0;
     double sr=48000,outputGain=1,mix=1,bypassMix=0,autoDB=0,inputPower=0,wetPower=0;
     double smoothOutput=0,smoothAuto=0,smoothPower=0,enableSmooth=0,smoothDynamics=0,releaseInactive=0;
+    double dcCoefficient=0;
+    std::array<double,2> characterDC{};
     int totalLatencySamples=0,baseLatencySamples=0;
     bool spectralEnabled=false;
     bool sidechain=false,prepared=false;

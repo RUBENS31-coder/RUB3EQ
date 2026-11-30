@@ -4,9 +4,11 @@ Ecualizador original de **RUB3NS — Las Letras en Canción**, desarrollado en C
 
 **Versión 0.9.0: candidata de prueba.** La compilación y las pruebas automáticas se ejecutan en GitHub Actions. Una compilación correcta y el validador VST3 no sustituyen la prueba dentro de FL Studio. Consulta el resultado real de Actions y la [matriz de funciones](docs/FEATURES.md). RUB3EQ usa algoritmos propios; no reproduce exactamente el sonido o los algoritmos de FabFilter Pro-Q 4.
 
+Esta rama `rub3eq-extended-0.9` conserva la versión 0.1.0 en `main`. La versión 0.9 usa un ID VST3 y formato de estado nuevos; no importa presets ni estados de 0.1.0. La instalación ocupa la misma ruta de plugin: guarda la versión anterior si necesitas seguir abriendo sus proyectos.
+
 ## Descargar e instalar
 
-1. Abre **Actions → Windows VST3** y selecciona una ejecución completada correctamente.
+1. Abre **Actions → Windows VST3** y selecciona una ejecución completada correctamente para la rama `rub3eq-extended-0.9`.
 2. Descarga el artefacto **RUB3EQ-Windows-x64**. Extrae el ZIP del artefacto y después `RUB3EQ-Windows-x64.zip`.
 3. Cierra FL Studio. Ejecuta `Install-RUB3EQ.cmd` como administrador, o copia **la carpeta completa** `RUB3EQ.vst3` a `C:\Program Files\Common Files\VST3\`.
 4. En FL Studio: **Options → Manage plugins → Verify plugins → Find installed plugins**. Abre RUB3EQ en un slot de efectos del Mixer.
@@ -30,7 +32,7 @@ Guía en español: [docs/GUIA-ES.md](docs/GUIA-ES.md).
 Instala **Visual Studio 2022, Desktop development with C++**, Windows SDK, Git y CMake 3.25 o posterior:
 
 ```powershell
-git clone https://github.com/RUBENS31-coder/RUB3EQ.git
+git clone --branch rub3eq-extended-0.9 https://github.com/RUBENS31-coder/RUB3EQ.git
 cd RUB3EQ
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --parallel 2

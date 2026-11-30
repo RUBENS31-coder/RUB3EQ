@@ -50,6 +50,7 @@ void Engine::prepare(double sampleRate,const Settings& s) {
     spectralEnabled=needsSpectralStage(s);totalLatencySamples=latencyFor(s);
     baseLatencySamples=totalLatencySamples-(spectralEnabled?fftSize(s.resolution):0);
     enableSmooth=1-std::exp(-1/(sr*(s.phase==Phase::Smooth2x?2:1)*0.005));
+    dcCoefficient=1-std::exp(-2*pi*3/(sr*(s.phase==Phase::Smooth2x?2:1)));
     for(int i=0;i<maxBands;++i)bands[i].smooth=s.bands[i];
     linear.prepare(s,sr);spectral.prepare(sr,s.resolution);analyzer.prepare(sr,s.analyzerResolution);
     prepared=true;reset();updateFilters();
@@ -60,6 +61,7 @@ void Engine::reset() {
     for(auto* a:{&dryDelay,&externalDelay,&soloDelay})for(auto& c:*a)c.fill(0);
     linear.reset();spectral.reset();analyzer.reset();oversampler.reset();
     delayPos=control=0;autoDB=inputPower=wetPower=0;
+    characterDC.fill(0);
     inputPeak.store(0);outputPeak.store(0);autoGainDB.store(0);
     for(auto& v:dynamicActivity)v.store(0);
 }
@@ -71,10 +73,12 @@ void Engine::beginBlock(const Settings& s,bool active) {
         linear.request(s,sr);previousFIR=s;
     }
     if(s.analyzerResolution!=target.analyzerResolution)analyzer.prepare(sr,s.analyzerResolution);
+    if(target.character!=s.character)characterDC.fill(0);
     target=s;sidechain=active;
     spectralEnabled=needsSpectralStage(s);totalLatencySamples=latencyFor(s);
     baseLatencySamples=totalLatencySamples-(spectralEnabled?fftSize(s.resolution):0);
     enableSmooth=1-std::exp(-1/(sr*(s.phase==Phase::Smooth2x?2:1)*0.005));
+    dcCoefficient=1-std::exp(-2*pi*3/(sr*(s.phase==Phase::Smooth2x?2:1)));
     if(topology) {spectral.prepare(sr,s.resolution);reset();}
 }
 void Engine::updateFilters() {
@@ -144,17 +148,22 @@ void Engine::equalize(double l,double r,double& outL,double& outR) {
     }
     outL=l;outR=r;
 }
-double Engine::character(double x)const {
+double Engine::character(double x,int channel) {
     if(target.character==Character::Clean)return x;
     double drive=target.character==Character::Gentle?1.15:2.0;
     double amount=target.character==Character::Gentle?0.20:0.40;
     double bias=target.character==Character::Warm?0.08:0;
     double dc=std::tanh(bias);
     double y=(std::tanh(x*drive+bias)-dc)/(drive*(1-dc*dc));
-    return x+(y-x)*amount;
+    const double shaped=x+(y-x)*amount;
+    // Remove only DC introduced by the nonlinear residual; leave the clean
+    // signal's bass response unchanged.
+    characterDC[channel]+=dcCoefficient*(shaped-x-characterDC[channel]);
+    return shaped-characterDC[channel];
 }
 void Engine::tick(double l,double r,double scL,double scR,double& outL,double& outR) {
-    l=safe(l);r=safe(r);scL=sidechain?safe(scL):0;scR=sidechain?safe(scR):0;
+    auto input=[](double x){return std::isfinite(x)&&std::abs(x)<=1e12?x:0.0;};
+    l=input(l);r=input(r);scL=sidechain?input(scL):0;scR=sidechain?input(scR):0;
     if(!prepared){outL=l;outR=r;return;}
     if(control==0)updateFilters();
     control=(control+1)%32;
@@ -167,15 +176,15 @@ void Engine::tick(double l,double r,double scL,double scR,double& outL,double& o
     if(target.phase==Phase::LinearFIR) {
         linear.tick(l,r,wetL,wetR);
         if(linear.currentSize()!=fftSize(target.resolution)){wetL=dryDelay[0][basePos];wetR=dryDelay[1][basePos];}
-        wetL=character(wetL);wetR=character(wetR);
+        wetL=character(wetL,0);wetR=character(wetR,1);
     } else if(target.phase==Phase::Smooth2x) {
         for(int phase=0;phase<2;++phase) {
             double a=oversampler.up(0,phase==0?l*2:0),b=oversampler.up(1,phase==0?r*2:0);
             equalize(a,b,a,b);
-            double c=oversampler.down(0,character(a)),d=oversampler.down(1,character(b));
+            double c=oversampler.down(0,character(a,0)),d=oversampler.down(1,character(b,1));
             if(phase==0){wetL=c;wetR=d;}
         }
-    } else {equalize(l,r,wetL,wetR);wetL=character(wetL);wetR=character(wetR);}
+    } else {equalize(l,r,wetL,wetR);wetL=character(wetL,0);wetR=character(wetR,1);}
     if(spectralEnabled)spectral.tick(wetL,wetR,externalDelay[0][basePos],
         externalDelay[1][basePos],target,wetL,wetR);
     double soloL=0,soloR=0;int soloCount=0;
@@ -194,7 +203,8 @@ void Engine::tick(double l,double r,double scL,double scR,double& outL,double& o
         dynamicActivity[i].store(activity,std::memory_order_relaxed);
     }
     soloDelay[0][delayPos]=soloL;soloDelay[1][delayPos]=soloR;
-    double inP=(dryL*dryL+dryR*dryR)*0.5,wetP=(wetL*wetL+wetR*wetR)*0.5;
+    auto power=[](double x){x=std::clamp(safe(x),-1e12,1e12);return x*x;};
+    double inP=(power(dryL)+power(dryR))*0.5,wetP=(power(wetL)+power(wetR))*0.5;
     inputPower=smoothPower*inputPower+(1-smoothPower)*inP;
     wetPower=smoothPower*wetPower+(1-smoothPower)*wetP;
     double desired=0;

@@ -2,7 +2,7 @@
 
 ## Comprobaciones automáticas
 
-`tests/DspTests.cpp` verifica trece grupos:
+`tests/DspTests.cpp` verifica dieciocho grupos:
 
 1. FFT e inversa a 2048, 4096 y 8192 puntos.
 2. Los 426 parámetros, mapeos logarítmicos, guardado/restauración y rechazo de estados corruptos, truncados o con NaN.
@@ -15,8 +15,13 @@
 9. Dinámica de banda y disparo con sidechain externo.
 10. Selectividad en frecuencia de la dinámica espectral.
 11. Reducción del error en una curva conocida mediante EQ Match.
-12. Ausencia de reservas de memoria en el callback auditado y estrés de automatización con 24 bandas.
-13. Ciclos de preparación, reset, destrucción y cambios de sample rate.
+12. Protección de un tono suave dentro de la misma banda que un tono fuerte durante procesamiento espectral.
+13. Conservación de energía estéreo en contrafase en el analizador.
+14. Alineación Dry/Wet y bypass en todos los modos de latencia.
+15. Convergencia de Auto Gain y eliminación de DC introducido por Warm.
+16. Recuperación de entradas extremas y ganancia FIR compuesta sin muestras no finitas.
+17. Ausencia de reservas de memoria en el callback auditado y estrés de automatización con 24 bandas.
+18. Ciclos de preparación, reset, destrucción y cambios de sample rate.
 
 `tests/HostSmoke.cpp` es un host VST3 independiente para Windows. Hace tres cargas/descargas del DLL, crea 24 instancias y realiza 72 aperturas/cierres del editor. Verifica buses, float/double, bloques variables, automatización y estado. Guarda una captura real de la interfaz en el artefacto de validación.
 
@@ -24,7 +29,7 @@ El workflow de Windows utiliza además el **validador oficial de Steinberg**. El
 
 ## Comprobado durante el desarrollo local
 
-El motor superó los trece grupos en Release y bajo AddressSanitizer/UndefinedBehaviorSanitizer en Linux. LeakSanitizer no funciona en el entorno local de desarrollo, por lo que la comprobación de fugas se ejecuta en GitHub Actions. La compilación cruzada de Windows x64 produjo un PE VST3 con los exports requeridos y únicamente dependencias del sistema de Windows.
+El motor superó los dieciocho grupos en Release en Linux. AddressSanitizer y UndefinedBehaviorSanitizer se ejecutan localmente y en CI; LeakSanitizer se ejecuta en GitHub Actions porque no funciona en el entorno local. La compilación cruzada de Windows x64 produjo un PE VST3 con los exports requeridos y únicamente dependencias del sistema de Windows. Consulta el commit concreto de Actions para confirmar su validación MSVC y ejecución nativa.
 
 ## Validación pendiente en FL Studio
 

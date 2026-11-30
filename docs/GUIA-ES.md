@@ -2,6 +2,8 @@
 
 **Versión 0.9.0 · Windows x64 · VST3 · RUB3NS — Las Letras en Canción**
 
+Esta candidata usa un nuevo ID VST3 y formato de presets. No carga estados de la versión 0.1.0 y su instalación reemplaza los archivos de esa versión; conserva la instalación anterior si tienes proyectos que la necesitan. El código 0.1.0 permanece en `main`.
+
 ## Instalar
 
 1. Extrae todo el ZIP. Dentro debe aparecer una **carpeta** `RUB3EQ.vst3`, que contiene `Contents/x86_64-win/RUB3EQ.vst3`.

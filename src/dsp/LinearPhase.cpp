@@ -18,6 +18,7 @@ void designFIR(FIRBank& bank,const FIRRequest& request) {
             auto m=routeMatrix(b.route,std::min(1e6,std::abs(designs[i].response(hz,request.sampleRate))));
             matrix={m[0]*matrix[0]+m[1]*matrix[2],m[0]*matrix[1]+m[1]*matrix[3],
                     m[2]*matrix[0]+m[3]*matrix[2],m[2]*matrix[1]+m[3]*matrix[3]};
+            for(auto& entry:matrix)entry=std::clamp(safe(entry),-1e12,1e12);
         }
         for(int m=0;m<4;++m) {
             freq[m][k]=matrix[m];

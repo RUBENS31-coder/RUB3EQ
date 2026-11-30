@@ -164,6 +164,61 @@ int main() {
             }
             require(after<before*0.15,"EQ Match insufficient error reduction");
         });
+        test("Spectral dynamics protects a quiet tone inside the same broad band",[]{
+            auto e=std::make_unique<Engine>();Settings s;s.resolution=0;
+            auto& band=s.bands[0];band.enabled=true;band.dynamics=Dynamics::Spectral;
+            band.frequency=3000;band.q=0.3;band.threshold=-30;band.range=-18;band.density=1;
+            band.attack=3;band.release=80;e->prepare(48000,s);e->beginBlock(s);
+            Complex loud{},quiet{};const int length=96000,measurement=48000;
+            for(int i=0;i<length;++i) {
+                double x=0.2*std::sin(2*pi*3000*i/48000)+0.01*std::sin(2*pi*4500*i/48000),l,r;
+                e->tick(x,x,0,0,l,r);
+                if(i>=measurement){loud+=l*std::polar(1.0,-2*pi*3000*i/48000);quiet+=l*std::polar(1.0,-2*pi*4500*i/48000);}
+            }
+            double loudGain=gainToDb(std::abs(loud)*2/measurement/0.2);
+            double quietGain=gainToDb(std::abs(quiet)*2/measurement/0.01);
+            require(loudGain<-6,"loud tone not reduced");require(std::abs(quietGain)<0.2,"quiet tone changed inside band");
+        });
+        test("Stereo analyzer retains antiphase energy",[]{
+            auto e=std::make_unique<Engine>();Settings s;e->prepare(48000,s);e->beginBlock(s);
+            SpectrumFrame frame,last;bool have=false;
+            for(int i=0;i<24000;++i) {
+                double x=0.2*std::sin(2*pi*1000*i/48000),l,r;e->tick(x,-x,0,0,l,r);
+                if(i%256==0)while(e->popSpectrum(frame)){last=frame;have=true;}
+            }
+            require(have,"analyzer produced no frame");
+            require(*std::max_element(last.pre.begin(),last.pre.end())>-25,"antiphase canceled in analyzer");
+        });
+        test("Dry mix and bypass align in every latency mode",[]{
+            for(int phase=0;phase<3;++phase)for(bool spectral:{false,true})for(bool bypass:{false,true}) {
+                auto e=std::make_unique<Engine>();Settings s;s.phase=Phase(phase);s.resolution=0;
+                s.mix=0;s.bypass=bypass;s.bands[0].enabled=true;s.bands[0].gain=6;
+                if(spectral)s.bands[0].dynamics=Dynamics::Spectral;
+                e->prepare(48000,s);e->beginBlock(s);int latency=latencyFor(s);
+                for(int i=0;i<latency+4096;++i) {
+                    double l,r;e->tick(i==0?0.5:0,i==0?-0.5:0,0,0,l,r);
+                    require(std::abs(l-(i==latency?0.5:0))<1e-12,"dry alignment");
+                    require(std::abs(r-(i==latency?-0.5:0))<1e-12,"dry right alignment");
+                }
+            }
+        });
+        test("Auto Gain level compensation and Warm DC removal",[]{
+            auto e=std::make_unique<Engine>();Settings s;s.autoGain=true;
+            s.bands[0].enabled=true;s.bands[0].gain=9;s.bands[0].frequency=1000;
+            e->prepare(48000,s);require(std::abs(tone(*e,s,1000,1,1,0,240000))<0.15,"Auto Gain did not converge");
+            s=Settings{};s.character=Character::Warm;e->prepare(48000,s);e->beginBlock(s);
+            double mean=0;for(int i=0;i<96000;++i){double x=0.8*std::sin(2*pi*500*i/48000),l,r;e->tick(x,x,0,0,l,r);if(i>=48000)mean+=l;}
+            require(std::abs(mean/48000)<1e-5,"Warm introduced persistent DC");
+        });
+        test("Extreme input and composite FIR gain stay finite and recover",[]{
+            auto e=std::make_unique<Engine>();Settings s;s.phase=Phase::LinearFIR;s.resolution=0;s.autoGain=true;
+            for(auto& b:s.bands){b.enabled=true;b.gain=30;b.frequency=1000;}
+            e->prepare(48000,s);e->beginBlock(s);
+            for(int i=0;i<6000;++i){double l,r;e->tick(i<100?1e300:0.1,i<100?-1e300:0.1,0,0,l,r);require(std::isfinite(l)&&std::isfinite(r),"overflow escaped");}
+            s=Settings{};e->prepare(48000,s);e->beginBlock(s);double l,r;
+            e->tick(std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::infinity(),0,0,l,r);
+            e->tick(0.125,-0.125,0,0,l,r);require(l==0.125&&r==-0.125,"recovery failed");
+        });
         test("Audio callback allocation audit and automation stress",[]{
             auto e=std::make_unique<Engine>();Settings s;
             for(int i=0;i<maxBands;++i) {
