@@ -65,4 +65,11 @@ void testAnalyzerAndAutomation(){
     std::array<float,113> input{},out{},other{};for(auto& v:input)v=float(uni(rng)*.1);
     for(int iteration=0;iteration<500;++iteration){int b=iteration%24;setPlain(p,bandID(b,Enabled),1);p[bandID(b,Frequency)]=uni(rng);p[bandID(b,Q)]=uni(rng);p[bandID(b,Gain)]=uni(rng);p[bandID(b,Shape)]=uni(rng);e->setValues(p);e->process(input.data(),input.data(),out.data(),other.data(),113);for(float v:out)require(std::isfinite(v),"Finite rapid automation output");}
 }
-int main(){try{testState();testFFT();testFilters();testUnity();testGainAndMS();testDynamic();testSpectral();testAnalyzerAndAutomation();std::cout<<"PASS: state, FFT, all filter shapes, sample rates, unity/latency, M/S, dynamics, sidechain, spectral selectivity, analyzer, automation\n";return 0;}catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<"\n";return 1;}}
+void testOverflowRecovery(){
+    auto p=defaults();for(int b=0;b<BandCount;++b){setPlain(p,bandID(b,Enabled),1);setPlain(p,bandID(b,Frequency),1000);setPlain(p,bandID(b,Gain),30);}
+    auto e=engine(48000,p);std::array<float,512> in{},out{},other{};
+    for(int block=0;block<30;++block){for(int n=0;n<512;++n)in[n]=float(1.e30*std::sin(2*Pi*1000*(block*512+n)/48000));e->setValues(p);e->process(in.data(),in.data(),out.data(),other.data(),512);for(float v:out)require(std::isfinite(v),"Float output must remain finite under enormous composite gain");}
+    e->prepare(48000,defaults());in.fill(0);in[0]=std::numeric_limits<float>::quiet_NaN();in[1]=std::numeric_limits<float>::infinity();in[2]=.125f;
+    e->process(in.data(),in.data(),out.data(),other.data(),512);for(float v:out)require(std::isfinite(v),"Nonfinite host input protection");near(out[2],.125,1.e-7,"Recovery after nonfinite input");
+}
+int main(){try{testState();testFFT();testFilters();testUnity();testGainAndMS();testDynamic();testSpectral();testAnalyzerAndAutomation();testOverflowRecovery();std::cout<<"PASS: state, FFT, all filter shapes, sample rates, unity/latency, M/S, dynamics, sidechain, spectral selectivity, analyzer, automation, overflow recovery\n";return 0;}catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<"\n";return 1;}}

@@ -1,6 +1,7 @@
 #pragma once
 #include "Spectral.h"
 #include <atomic>
+#include <limits>
 
 namespace rub3eq {
 struct MeterFrame {
@@ -206,7 +207,9 @@ public:
             l=(dryL*(1-mix_)+l*output_*compensation_*mix_)*(1-bypass_)+dryL*bypass_;
             r=(dryR*(1-mix_)+r*output_*compensation_*mix_)*(1-bypass_)+dryR*bypass_;
             l=sane(l);r=sane(r);
-            if(outL)outL[n]=T(l);if(outR)outR[n]=T(r);
+            const double representable=double(std::numeric_limits<T>::max());
+            if(outL)outL[n]=std::abs(l)<=representable?T(l):T(0);
+            if(outR)outR[n]=std::abs(r)<=representable?T(r):T(0);
             peaks[2]=std::max(peaks[2],std::abs(l));peaks[3]=std::max(peaks[3],std::abs(r));
             analyzer_.tick(rawL,rawR,l,r,sideL,sideR,values_);
         }

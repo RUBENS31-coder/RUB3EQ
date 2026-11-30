@@ -39,7 +39,7 @@ Windows: Visual Studio 2022 con Desktop development with C++, Git y CMake 3.25 o
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target RUB3EQ rub3eq_dsp_tests rub3eq_host_tests validator --parallel 4
+cmake --build build --config Release --target RUB3EQ rub3eq_dsp_tests rub3eq_host_tests --parallel 4
 ctest --test-dir build -C Release --output-on-failure
 ./scripts/Package-Windows.ps1
 ```

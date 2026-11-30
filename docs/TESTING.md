@@ -1,6 +1,6 @@
 # Validation
 
-Automated checks are reproducible from the committed code. The GitHub Actions run for the exact commit is authoritative for its Windows build result.
+Automated checks are reproducible from the committed code. The GitHub Actions run for the exact commit is authoritative for its Windows build result. Regression tests also check finite output under extreme composite gain, nonfinite host input and subsequent recovery. The Windows lifecycle test captures one actual editor image for visual review.
 
 `rub3eq_dsp_tests` checks FFT reconstruction, all ten filter shapes and extreme Q, 44.1/48/96/192 kHz filter stability, unity reconstruction and exact reported latency in all three modes, measured bell gain, Mid/Side separation, dynamic reduction, disconnected/external sidechain, removing dynamic reduction, spectral selectivity for a loud and quiet tone within one broad band, stereo anti-phase analyzer energy, finite output during rapid automation, and exact/corrupt/truncated state handling.
 

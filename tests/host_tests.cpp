@@ -9,6 +9,7 @@
 #include "public.sdk/source/common/memorystream.h"
 #include "base/source/fobject.h"
 #include <iostream>
+#include <fstream>
 #include <memory>
 #include <stdexcept>
 #include <thread>
@@ -21,6 +22,24 @@ using namespace Steinberg;
 using namespace Steinberg::Vst;
 using namespace rub3eq;
 void require(bool v,const char* message){if(!v)throw std::runtime_error(message);}
+#ifdef _WIN32
+void captureEditor(HWND parent) {
+    HWND child=FindWindowExW(parent,nullptr,L"RUB3EQ.Editor.010",nullptr);
+    if(!child)return;
+    RedrawWindow(child,nullptr,nullptr,RDW_INVALIDATE|RDW_UPDATENOW);
+    RECT rect;GetClientRect(child,&rect);int w=rect.right,h=rect.bottom;
+    HDC source=GetDC(child),memory=CreateCompatibleDC(source);
+    HBITMAP bitmap=CreateCompatibleBitmap(source,w,h);HGDIOBJ old=SelectObject(memory,bitmap);
+    BitBlt(memory,0,0,w,h,source,0,0,SRCCOPY);SelectObject(memory,old);
+    BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=w;info.bmiHeader.biHeight=h;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
+    std::vector<uint8_t> pixels(size_t(w)*h*4);
+    if(GetDIBits(source,bitmap,0,h,pixels.data(),&info,DIB_RGB_COLORS)==h){
+        BITMAPFILEHEADER header{};header.bfType=0x4d42;header.bfOffBits=sizeof(header)+sizeof(BITMAPINFOHEADER);header.bfSize=DWORD(header.bfOffBits+pixels.size());
+        std::ofstream file("editor-preview.bmp",std::ios::binary);file.write(reinterpret_cast<const char*>(&header),sizeof(header));file.write(reinterpret_cast<const char*>(&info.bmiHeader),sizeof(BITMAPINFOHEADER));file.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());
+    }
+    DeleteObject(bitmap);DeleteDC(memory);ReleaseDC(child,source);
+}
+#endif
 class Frame final:public FObject,public IPlugFrame {
 public:
     tresult PLUGIN_API resizeView(IPlugView* view,ViewRect* r)override{return view->onSize(r);}
@@ -62,6 +81,7 @@ int main(int argc,char** argv){
             FUnknownPtr<IConnectionPoint> pc(component),cc(controller);require(pc&&cc,"Connection points missing");pc->connect(cc);cc->connect(pc);
             FUnknownPtr<IAudioProcessor> processor(component);require(processor!=nullptr,"Audio processor missing");
             auto values=defaults();setPlain(values,Phase,cycle%3);setPlain(values,bandID(0,Enabled),1);setPlain(values,bandID(0,Frequency),1500);setPlain(values,bandID(0,Gain),-3);
+            for(int b=1;b<4;++b){setPlain(values,bandID(b,Enabled),1);setPlain(values,bandID(b,Frequency),b==1?280:(b==2?2400:8000));setPlain(values,bandID(b,Gain),b==1?-5:(b==2?4:3));if(b==3)setPlain(values,bandID(b,Shape),HighShelf);}
             auto bytes=encodeState(values);auto stream=owned(new MemoryStream(bytes.data(),bytes.size()));
             require(component->setState(stream)==kResultOk,"Component state load failed");stream->seek(0,IBStream::kIBSeekSet,nullptr);require(controller->setComponentState(stream)==kResultOk,"Controller state load failed");
             require(std::abs(controller->getParamNormalized(bandID(0,Gain))-values[bandID(0,Gain)])<1.e-12,"State/controller mismatch");
@@ -90,7 +110,7 @@ int main(int argc,char** argv){
             HWND parent=CreateWindowExW(0,L"STATIC",L"RUB3EQ lifecycle test",WS_OVERLAPPEDWINDOW|WS_VISIBLE,30,30,1200,820,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);require(parent!=nullptr,"Parent window creation failed");
             for(int open=0;open<4;++open){auto view=owned(controller->createView(ViewType::kEditor));require(view!=nullptr,"Custom editor missing");auto frame=owned(new Frame);view->setFrame(frame);
                 require(view->attached(parent,kPlatformTypeHWND)==kResultOk,"Editor attach failed");ViewRect rect(0,0,1160,730);view->onSize(&rect);
-                for(int tick=0;tick<80;++tick){MSG msg;while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}if(tick==20){rect=ViewRect(0,0,1044,657);view->onSize(&rect);}std::this_thread::sleep_for(std::chrono::milliseconds(1));}
+                for(int tick=0;tick<80;++tick){MSG msg;while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}if(cycle==0&&open==0&&tick==10)captureEditor(parent);if(tick==20){rect=ViewRect(0,0,1044,657);view->onSize(&rect);}std::this_thread::sleep_for(std::chrono::milliseconds(1));}
                 require(view->removed()==kResultOk,"Editor remove failed");view->setFrame(nullptr);
             }DestroyWindow(parent);
 #else
