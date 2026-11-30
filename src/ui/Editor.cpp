@@ -54,7 +54,9 @@ Editor::Editor(Rub3EQ* processor):EditorView(processor),owner(processor) {
     spectrum.pre.fill(-120);spectrum.post.fill(-120);spectrum.external.fill(-120);
     hits.reserve(90);undoStack.reserve(64);redoStack.reserve(64);gestures.reserve(48);
     alternative=capture();
-    for(int i=0;i<maxBands;++i)if(owner->params().getPlain(bandId(i,Enabled))>0.5){band=i;selected.set(i);break;}
+    for(int i=0;i<maxBands;++i)if(owner->params().getPlain(bandId(i,Enabled))>0.5){
+        band=i;selected.set(i);presetName=L"Session EQ";break;
+    }
 }
 Editor::~Editor(){removed();}
 tresult PLUGIN_API Editor::queryInterface(const TUID iid,void** object) {
@@ -175,8 +177,7 @@ std::wstring Editor::value(uint32_t id)const {
 void Editor::draw(Graphics& g,float height) {
     hits.clear();auto settings=owner->params().snapshot();
     SolidBrush top(Color(255,17,19,26));g.FillRectangle(&top,0.f,0.f,1100.f,63.f);
-    text(g,L"RUB",26,9,64,35,28,white,true);
-    text(g,L"3",88,9,22,35,28,gold,true);text(g,L"EQ",111,9,49,35,28,white,true);
+    text(g,L"RUB3EQ",26,9,210,36,28,gold,true);
     text(g,L"LAS LETRAS EN CANCIÓN",28,42,220,15,8.2f,muted);
     button(g,263,18,248,31,presetName,Preset,0,false,L"Factory presets · Load / Save .r3eq");
     button(g,532,20,46,27,L"Undo",Undo);button(g,584,20,46,27,L"Redo",Redo);
